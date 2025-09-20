@@ -72,6 +72,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     Custom user model that uses email as the unique identifier.
     Supports three user types: Admin, Teacher, and Student.
     """
+
     
     # User type choices
     ADMIN = 'admin'

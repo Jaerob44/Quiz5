@@ -1,8 +1,10 @@
 from django import forms
-from django.contrib.auth.models import User
 from django.utils import timezone
-
 from .models import Exam
+#fix
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 class ExamForm(forms.ModelForm):
     class Meta:
@@ -25,6 +27,7 @@ class ExamForm(forms.ModelForm):
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Customize access_type choices
         # Only show students in the allowed_students field
         self.fields['allowed_students'].queryset = User.objects.filter(user_type='student')
         self.fields['allowed_students'].help_text = 'Hold Ctrl/Cmd to select multiple students'

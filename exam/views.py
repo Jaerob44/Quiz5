@@ -219,6 +219,10 @@ class ExamCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Exam
     form_class = ExamForm
     template_name = 'exam/create_exam.html'
+    success_url = reverse_lazy('exam:teacher_dashboard')
+
+    def test_func(self):
+        return self.request.user.is_teacher
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -249,7 +253,6 @@ class ExamCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     def handle_no_permission(self):
         messages.error(self.request, 'Access denied. Teachers only.')
         return redirect('exam:dashboard')
-
 
 class QuestionManagementView(LoginRequiredMixin, UserPassesTestMixin, View):
     def test_func(self):
@@ -560,8 +563,9 @@ class StudentExamView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context = super().get_context_data(**kwargs)
         exam = self.get_object()
         student = self.request.user
-        
-        # Get attempt information
+        #Get attempt information
+        exam_status = exam.get_status_for_student(student)
+        context['exam_status'] = exam_status
         context['attempts_made'] = exam.get_student_attempts(student)
         context['remaining_attempts'] = exam.get_remaining_attempts(student)
         context['max_attempts'] = exam.max_attempts
@@ -599,7 +603,7 @@ class StartExamView(LoginRequiredMixin, UserPassesTestMixin, View):
     def post(self, request, pk):
         exam = get_object_or_404(Exam, pk=pk)
         student = request.user
-        
+        now = timezone.now()
         # Create new submission
         try:
             with transaction.atomic():
@@ -631,7 +635,7 @@ class TakeExamView(LoginRequiredMixin, UserPassesTestMixin, View):
     
     def test_func(self):
         return self.request.user.is_student
-    
+
     def get_submission(self, submission_id):
         """Get submission and verify it belongs to current user"""
         return get_object_or_404(
@@ -716,7 +720,8 @@ class TakeExamView(LoginRequiredMixin, UserPassesTestMixin, View):
     
     def submit_exam(self, request, submission):
         """Submit the exam"""
-        print(f"DEBUG: submit_exam called for submission {submission.id}")  # Debug line
+        if submission.is_time_up():
+            return self.auto_submit_exam(submission)
         try:
             with transaction.atomic():
                 submission.submitted_at = timezone.now()

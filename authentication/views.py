@@ -42,7 +42,8 @@ class CustomLoginView(LoginView):
 
 
 class CustomLogoutView(RedirectView):
-    
+    url = reverse_lazy('authentication:signin')
+
     def get(self, request, *args, **kwargs):
         if request.user.is_authenticated:
             user_name = request.user.get_full_name() or request.user.email
@@ -50,7 +51,7 @@ class CustomLogoutView(RedirectView):
             messages.success(request, f'You have been successfully signed out. See you later, {user_name}!')
         
         return super().get(request, *args, **kwargs)
-    
+
     def post(self, request, *args, **kwargs):
         return self.get(request, *args, **kwargs)
 
@@ -106,6 +107,7 @@ class TeacherProfileView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
         exam_analytics = []
         for exam in teacher_exams:
             exam_submissions = exam.submissions.filter(is_completed=True)
+            allocated_time_minutes = exam.duration_minutes
             
             # Basic exam stats
             total_attempts = exam_submissions.count()
@@ -211,8 +213,9 @@ class StudentProfileView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
             student=student,
             is_completed=True
         ).select_related('exam').order_by('-submitted_at')
-        
+
         # Calculate average score
+        total_exams_taken = all_submissions.count()
         if total_exams_taken > 0:
             avg_score = all_submissions.aggregate(
                 avg=Avg('percentage')
